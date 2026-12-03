@@ -91,6 +91,7 @@ export function registerPartnershipsCommands(program: Command): void {
     .option('--host <bool>', 'Host status (true/false)')
     .option('--read-only <bool>', 'Read-only status (true/false)')
     .option('--notes <notes>', 'Internal notes')
+    .option('--notify-signature-events <bool>', 'Email when a signature is declined or voided (true/false)')
     .action(async (id, opts, cmd) => {
       const g = getGlobalOpts(cmd)
       printBanner(g.test, g.json)
@@ -103,6 +104,7 @@ export function registerPartnershipsCommands(program: Command): void {
       if (opts.host !== undefined) body.host = opts.host === 'true'
       if (opts.readOnly !== undefined) body.read_only = opts.readOnly === 'true'
       if (opts.notes) body.notes = opts.notes
+      if (opts.notifySignatureEvents !== undefined) body.notify_for_signature_events = opts.notifySignatureEvents === 'true'
       const response = await withSpinner('Updating partnership...', () =>
         client.patch(`/api/v1/e/${event}/p/${partnership}/partnerships/${id}`, { partnership: body })
       )

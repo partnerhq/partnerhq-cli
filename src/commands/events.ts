@@ -61,6 +61,8 @@ export function registerEventsCommands(program: Command): void {
     .option('--welcome-message <message>', 'New welcome message')
     .option('--brand-color <hex>', 'New brand color hex')
     .option('--confetti <bool>', 'true/false: celebrate with confetti when a partner completes a task')
+    .option('--sponsorships-enabled <bool>', 'true/false: turn the sponsorship program on or off')
+    .option('--partner-photos-enabled <bool>', 'true/false: turn partner photos on or off')
     .option('--data <json>', EVENT_DATA_HELP)
     .option('--logo <path>', 'Upload a logo image file for the event')
     .option('--remove-logo', 'Remove the event logo')
@@ -82,6 +84,8 @@ export function registerEventsCommands(program: Command): void {
       if (opts.welcomeMessage) body.welcome_message = opts.welcomeMessage
       if (opts.brandColor) body.brand_color_hex = opts.brandColor
       if (opts.confetti !== undefined) body.task_completion_confetti_enabled = opts.confetti === 'true'
+      if (opts.sponsorshipsEnabled !== undefined) body.sponsorships_enabled = opts.sponsorshipsEnabled === 'true'
+      if (opts.partnerPhotosEnabled !== undefined) body.partner_photos_enabled = opts.partnerPhotosEnabled === 'true'
       if (opts.removeLogo) body.remove_logo = true
       if (opts.data) body = deepMerge(body, parseDataFlag(opts.data))
 
