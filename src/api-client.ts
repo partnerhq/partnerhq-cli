@@ -94,7 +94,7 @@ export function createClient(opts: ApiOptions): AxiosInstance {
         if (opts.test && (error.code === 'ECONNREFUSED' || error.code === 'ENOTFOUND')) {
           console.error(
             chalk.red('✗') +
-            ` Could not connect to ${chalk.bold('http://phq.test')}. Is your local server running?`
+            ` Could not connect to ${chalk.bold(getBaseUrl(true))}. Is your local server running?`
           )
         } else {
           console.error(chalk.red('✗') + ' No response received from server. Check your network connection.')
@@ -259,7 +259,7 @@ export function createMultipartClient(opts: ApiOptions): AxiosInstance {
         if (opts.test && (error.code === 'ECONNREFUSED' || error.code === 'ENOTFOUND')) {
           console.error(
             chalk.red('✗') +
-            ` Could not connect to ${chalk.bold('http://phq.test')}. Is your local server running?`
+            ` Could not connect to ${chalk.bold(getBaseUrl(true))}. Is your local server running?`
           )
         } else {
           console.error(chalk.red('✗') + ' No response received from server. Check your network connection.')
@@ -302,8 +302,9 @@ export async function getRedirectLocation(
  * Uses an unauthenticated axios instance — the URL is presigned and
  * any extra Authorization header would be incorrect.
  */
-export async function downloadToFile(url: string, outputPath: string): Promise<void> {
-  const res = await axios.get(url, {
+// Relative URLs (filesystem storage, not S3) resolve against the API host.
+export async function downloadToFile(url: string, outputPath: string, baseUrl?: string): Promise<void> {
+  const res = await axios.get(baseUrl ? new URL(url, baseUrl).toString() : url, {
     responseType: 'stream',
     maxBodyLength: Infinity,
     maxContentLength: Infinity,

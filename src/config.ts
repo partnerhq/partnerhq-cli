@@ -156,6 +156,7 @@ export function removeDefault(key: string): void {
 // --- Environment helpers ---
 
 export function getBaseUrl(isTest: boolean): string {
+  if (process.env.PHQ_BASE_URL) return process.env.PHQ_BASE_URL // e.g. a local dev server
   if (isTest) return 'http://phq.test'
   return 'https://app.partnerhq.com'
 }

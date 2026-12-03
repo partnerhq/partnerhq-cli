@@ -46,13 +46,18 @@ import { registerPartnerBoothMapCommands } from './commands/partner/booth-map'
 import { registerOverviewCommands } from './commands/overview'
 import { registerBlocksCommands } from './commands/blocks'
 import { registerNotificationsCommands } from './commands/notifications'
+import { registerPhotosCommands } from './commands/photos'
+import { registerSponsorshipsCommands } from './commands/sponsorships'
+import { registerFileLibrariesCommands } from './commands/file-libraries'
+import { registerPartnerSponsorshipApplicationsCommands } from './commands/partner/sponsorship-applications'
+import { registerPartnerFileLibraryCommands } from './commands/partner/file-library'
 
 const program = new Command()
 
 program
   .name('phq')
   .description('PartnerHQ CLI — manage your events, partnerships, tasks, and more')
-  .version('0.7.0')
+  .version('0.8.0')
   .option('--test', 'Use the local dev environment (http://phq.test) instead of production')
   .option('--json', 'Output results as raw JSON')
   .option('--event <permalink>', 'Event permalink (overrides PHQ_EVENT env var)')
@@ -102,6 +107,9 @@ registerBoothsCommands(program)
 registerOverviewCommands(program)
 registerBlocksCommands(program)
 registerNotificationsCommands(program)
+registerPhotosCommands(program)
+registerSponsorshipsCommands(program)
+registerFileLibrariesCommands(program)
 
 // Partner sub-commands — grouped under `partner`
 const partnerCmd = program
@@ -118,6 +126,8 @@ registerPartnerAssetAssignmentsCommands(partnerCmd)
 registerPartnerEventCommands(partnerCmd)
 registerPartnerContractsCommands(partnerCmd)
 registerPartnerBoothMapCommands(partnerCmd)
+registerPartnerSponsorshipApplicationsCommands(partnerCmd)
+registerPartnerFileLibraryCommands(partnerCmd)
 
 program.parseAsync(process.argv).catch((err: unknown) => {
   const msg = err instanceof Error ? err.message : String(err)

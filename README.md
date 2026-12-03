@@ -49,6 +49,9 @@ You can invoke the CLI using either `partnerhq` or `phq` — they are identical.
   - [contracts](#contracts)
   - [floor-plans](#floor-plans)
   - [booths](#booths)
+  - [photos](#photos)
+  - [sponsorships](#sponsorships)
+  - [file-libraries](#file-libraries)
   - [partner profile](#partner-profile)
   - [partner org-partnerships](#partner-org-partnerships)
   - [partner task-completions](#partner-task-completions)
@@ -59,6 +62,8 @@ You can invoke the CLI using either `partnerhq` or `phq` — they are identical.
   - [partner event](#partner-event)
   - [partner contracts](#partner-contracts)
   - [partner booth-map](#partner-booth-map)
+  - [partner sponsorship-applications](#partner-sponsorship-applications)
+  - [partner file-library](#partner-file-library)
 - [Task completion status](#task-completion-status)
 - [Short-lived download links](#short-lived-download-links)
 - [Power user: --data for nested attributes](#power-user---data-for-nested-attributes)
@@ -252,6 +257,26 @@ customer, so content that was injected into customer data could try to get an ag
       "Bash(phq * masquerade *)",
       "Bash(phq admin *)",
       "Bash(phq * admin *)"
+    ]
+  }
+}
+```
+
+**Ask a human before running these write commands** (destructive or visible to partners). Add them to the same
+`ask` list, or just confirm in conversation first:
+
+```json
+{
+  "permissions": {
+    "ask": [
+      "Bash(phq photos delete *)",
+      "Bash(phq photos bulk-delete *)",
+      "Bash(phq sponsorships decline *)",
+      "Bash(phq sponsorships fulfill *)",
+      "Bash(phq sponsorships reopen *)",
+      "Bash(phq sponsorships settings-update *)",
+      "Bash(phq events update * --sponsorships-enabled *)",
+      "Bash(phq events update * --partner-photos-enabled *)"
     ]
   }
 }
@@ -543,6 +568,10 @@ phq events update acme-2025 --data '{"email_domain_id":3,"inherit_organization_e
 # Celebrate task completions with confetti
 phq events create --name "..." --confetti true
 phq events update <permalink> --confetti false
+
+# Turn the sponsorship program / partner photos on or off
+phq events update <permalink> --sponsorships-enabled true
+phq events update <permalink> --partner-photos-enabled true
 
 # Copy a project (runs in the background; you get a notification and email when ready)
 phq events copy <permalink> --name "New name" [--organization <id>] [--copy-individuals] [--skip tags --skip assets]
@@ -1211,6 +1240,59 @@ phq booths delete <id>
 
 ---
 
+### photos
+
+Host view of partner photos. Returns `403` when partner photos are off for the event
+(`phq events update <permalink> --partner-photos-enabled true`). Paths are relative to `--event`/`--partnership`.
+
+```bash
+phq photos list [--org <organization_partnership_id>] [--sort newest|oldest] [--page N] [--per-page N] [--grouped [--per-group N]]
+phq photos upload ./a.jpg ./b.jpg --org <organization_partnership_id> [--caption "..."] [--taken-at 2026-05-01T10:00:00Z]
+phq photos caption <id> "New caption"
+phq photos delete <id>                 # asks for confirmation (skip with --yes)
+phq photos bulk-delete 1 2 3           # max 500; exits non-zero if any photo was kept
+phq photos download [--org <id>] [--ids 1,2,3] [--out ./photos]
+```
+
+`upload` sends each file in its own request with a fresh `client_uuid`, so a retried upload is not duplicated.
+`download` saves originals to `<out>/<organization name>/<filename>` (clashing names get a numeric suffix); it
+stands in for the web-only ZIP export, which has no API. `--grouped` prints the per-organization groups as JSON.
+
+---
+
+### sponsorships
+
+Host sponsorship applications and program settings. Returns `400` when sponsorships are off for the event
+(`phq events update <permalink> --sponsorships-enabled true`).
+
+```bash
+phq sponsorships list [--year 2026|all] [--status <status>] [--q <text>]
+phq sponsorships show <id>
+phq sponsorships decline <id> --reason <reason> [--note <text>]     # asks for confirmation
+phq sponsorships fulfill <id>
+phq sponsorships reopen <id>
+phq sponsorships settings
+phq sponsorships settings-update [--application-task <id>] [--response-days N] [--allow-reapply true|false] \
+  [--decline-reasons "Budget,Out of scope"] [--unlock-tasks 12,13] [--data <json|@file>]
+```
+
+Approving an application goes through the existing task-completion approval commands
+(`phq task-completions approve ...`). Field mappings (`event_name_field_id`, `event_date_field_id`, `ask_field_id`,
+`amount_field_id`, `license_field_id`, `report_quantity_field_id`, ...) go through `--data`. `--unlock-tasks ""`
+clears the unlock list. If any unlocks are still open after an update, the CLI prints a warning listing them.
+
+---
+
+### file-libraries
+
+```bash
+phq file-libraries activity <custom_field_id>
+```
+
+Shows recent activity on a file library field. Managing the files themselves (upload, rename, delete) is web-only.
+
+---
+
 ### partner profile
 
 View and update your own profile as a partner within an event.
@@ -1373,6 +1455,32 @@ Floor plan from a Resource, with your booths marked `mine`.
 ```bash
 phq partner booth-map --custom-field <id> [--organization-partnership <id>]
 ```
+
+---
+
+### partner sponsorship-applications
+
+```bash
+phq partner sponsorship-applications list
+phq partner sponsorship-applications apply-again <source_application_id>
+```
+
+`apply-again` starts a new application from a previous one and returns `{id, number, status,
+organization_partnership_id, task_completion_id}`. The server rejects it while masquerading.
+
+---
+
+### partner file-library
+
+Browse and download a file library field. Uploading and editing files is web-only.
+
+```bash
+phq partner file-library show <custom_field_id>
+phq partner file-library download <custom_field_id> <entry_id> [--out <path>]
+phq partner file-library zip <custom_field_id> [--folder <entry_id>] [--out <path>]
+```
+
+`zip` asks the server to build the ZIP, polls until it is ready (up to 5 minutes), then downloads it.
 
 ---
 
@@ -1563,7 +1671,9 @@ Below is a reference of the most useful filterable columns for each resource.
 
 #### Partnerships
 
-`id`, `first_name`, `last_name`, `email`, `host`, `read_only`, `owner`, `bot`, `user_id`, `notes`, `notify_for_new_chats`, `notify_for_completed_tasks`, `notify_for_task_reminders`, `created_at`, `updated_at`
+`id`, `first_name`, `last_name`, `email`, `host`, `read_only`, `owner`, `bot`, `user_id`, `notes`, `notify_for_new_chats`, `notify_for_completed_tasks`, `notify_for_task_reminders`, `notify_for_signature_events`, `created_at`, `updated_at`
+
+`notify_for_signature_events` (emails when a signature is declined or voided) can be set with `phq invitations create ... --data '{"notify_for_signature_events":true}'` or `phq partnerships update <id> --notify-signature-events false`.
 
 #### OrganizationPartnerships
 

@@ -1,7 +1,7 @@
 import chalk from 'chalk'
 import Table from 'cli-table3'
 import { PaginatedResponse } from './api-client'
-import { Environment, getMasquerade } from './config'
+import { Environment, getMasquerade, getBaseUrl } from './config'
 
 export interface PrintOptions {
   json: boolean
@@ -16,7 +16,7 @@ let bannerShown = false
 export function printBanner(test: boolean, json: boolean): void {
   if (json || bannerShown || !test) return
   bannerShown = true
-  console.log(chalk.bgYellow.black(' ⚠ TEST MODE ') + chalk.yellow(' http://phq.test') + '\n')
+  console.log(chalk.bgYellow.black(' ⚠ TEST MODE ') + chalk.yellow(' ' + getBaseUrl(true)) + '\n')
 }
 
 function timeAgo(iso: string): string {
@@ -183,4 +183,16 @@ export function printSuccess(message: string): void {
 
 export function printError(message: string): void {
   console.error(chalk.red('✗') + ' ' + message)
+}
+
+/**
+ * Print rows whose shape isn't known up front. Shows the preferred columns that
+ * exist on at least one row; if none do, falls back to the first scalar keys.
+ */
+export function printRows(rows: Record<string, unknown>[], preferred: string[], opts: PrintOptions): void {
+  let cols = preferred.filter((c) => rows.some((r) => r[c] !== undefined))
+  if (cols.length === 0 && rows[0]) {
+    cols = Object.keys(rows[0]).filter((k) => typeof rows[0][k] !== 'object').slice(0, 6)
+  }
+  printArray(rows, cols, opts)
 }
