@@ -47,6 +47,7 @@ import { registerOverviewCommands } from './commands/overview'
 import { registerBlocksCommands } from './commands/blocks'
 import { registerNotificationsCommands } from './commands/notifications'
 import { registerPhotosCommands } from './commands/photos'
+import { registerRecapsCommands } from './commands/recaps'
 import { registerSponsorshipsCommands } from './commands/sponsorships'
 import { registerFileLibrariesCommands } from './commands/file-libraries'
 import { registerPartnerSponsorshipApplicationsCommands } from './commands/partner/sponsorship-applications'
@@ -57,7 +58,7 @@ const program = new Command()
 program
   .name('phq')
   .description('PartnerHQ CLI — manage your events, partnerships, tasks, and more')
-  .version('0.8.0')
+  .version('0.9.0')
   .option('--test', 'Use the local dev environment (http://phq.test) instead of production')
   .option('--json', 'Output results as raw JSON')
   .option('--event <permalink>', 'Event permalink (overrides PHQ_EVENT env var)')
@@ -108,6 +109,7 @@ registerOverviewCommands(program)
 registerBlocksCommands(program)
 registerNotificationsCommands(program)
 registerPhotosCommands(program)
+registerRecapsCommands(program)
 registerSponsorshipsCommands(program)
 registerFileLibrariesCommands(program)
 
