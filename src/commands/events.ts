@@ -1,3 +1,4 @@
+import { parseBool } from '../parse'
 import fs from 'fs'
 import path from 'path'
 import FormData from 'form-data'
@@ -45,7 +46,7 @@ export function registerEventsCommands(program: Command): void {
       let body: Record<string, unknown> = { name: opts.name }
       if (opts.welcomeMessage) body.welcome_message = opts.welcomeMessage
       if (opts.brandColor) body.brand_color_hex = opts.brandColor
-      if (opts.confetti !== undefined) body.task_completion_confetti_enabled = opts.confetti === 'true'
+      if (opts.confetti !== undefined) body.task_completion_confetti_enabled = parseBool(opts.confetti, '--confetti')
       if (opts.data) body = deepMerge(body, parseDataFlag(opts.data))
 
       const response = await withSpinner('Creating event...', () =>
@@ -84,10 +85,10 @@ export function registerEventsCommands(program: Command): void {
       if (opts.name) body.name = opts.name
       if (opts.welcomeMessage) body.welcome_message = opts.welcomeMessage
       if (opts.brandColor) body.brand_color_hex = opts.brandColor
-      if (opts.confetti !== undefined) body.task_completion_confetti_enabled = opts.confetti === 'true'
-      if (opts.sponsorshipsEnabled !== undefined) body.sponsorships_enabled = opts.sponsorshipsEnabled === 'true'
-      if (opts.partnerPhotosEnabled !== undefined) body.partner_photos_enabled = opts.partnerPhotosEnabled === 'true'
-      if (opts.fulfillmentRecapsEnabled !== undefined) body.fulfillment_recaps_enabled = opts.fulfillmentRecapsEnabled === 'true'
+      if (opts.confetti !== undefined) body.task_completion_confetti_enabled = parseBool(opts.confetti, '--confetti')
+      if (opts.sponsorshipsEnabled !== undefined) body.sponsorships_enabled = parseBool(opts.sponsorshipsEnabled, '--sponsorships-enabled')
+      if (opts.partnerPhotosEnabled !== undefined) body.partner_photos_enabled = parseBool(opts.partnerPhotosEnabled, '--partner-photos-enabled')
+      if (opts.fulfillmentRecapsEnabled !== undefined) body.fulfillment_recaps_enabled = parseBool(opts.fulfillmentRecapsEnabled, '--fulfillment-recaps-enabled')
       if (opts.removeLogo) body.remove_logo = true
       if (opts.data) body = deepMerge(body, parseDataFlag(opts.data))
 
