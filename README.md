@@ -50,6 +50,7 @@ You can invoke the CLI using either `partnerhq` or `phq` — they are identical.
   - [floor-plans](#floor-plans)
   - [booths](#booths)
   - [photos](#photos)
+  - [recaps](#recaps)
   - [sponsorships](#sponsorships)
   - [file-libraries](#file-libraries)
   - [partner profile](#partner-profile)
@@ -271,12 +272,14 @@ customer, so content that was injected into customer data could try to get an ag
     "ask": [
       "Bash(phq photos delete *)",
       "Bash(phq photos bulk-delete *)",
+      "Bash(phq recaps shares revoke *)",
       "Bash(phq sponsorships decline *)",
       "Bash(phq sponsorships fulfill *)",
       "Bash(phq sponsorships reopen *)",
       "Bash(phq sponsorships settings-update *)",
       "Bash(phq events update * --sponsorships-enabled *)",
-      "Bash(phq events update * --partner-photos-enabled *)"
+      "Bash(phq events update * --partner-photos-enabled *)",
+      "Bash(phq events update * --fulfillment-recaps-enabled *)"
     ]
   }
 }
@@ -572,6 +575,7 @@ phq events update <permalink> --confetti false
 # Turn the sponsorship program / partner photos on or off
 phq events update <permalink> --sponsorships-enabled true
 phq events update <permalink> --partner-photos-enabled true
+phq events update <permalink> --fulfillment-recaps-enabled true   # needs Contracts
 
 # Copy a project (runs in the background; you get a notification and email when ready)
 phq events copy <permalink> --name "New name" [--organization <id>] [--copy-individuals] [--skip tags --skip assets]
@@ -1257,6 +1261,29 @@ phq photos download [--org <id>] [--ids 1,2,3] [--out ./photos]
 `upload` sends each file in its own request with a fresh `client_uuid`, so a retried upload is not duplicated.
 `download` saves originals to `<out>/<organization name>/<filename>` (clashing names get a numeric suffix); it
 stands in for the web-only ZIP export, which has no API. `--grouped` prints the per-organization groups as JSON.
+
+---
+
+### recaps
+
+Fulfillment recaps (host): a sponsor's contract line items with status and the partner photos tagged to them, as JSON, a PDF or a
+read-only share link. Returns `403` when fulfillment recaps are off for the event
+(`phq events update <permalink> --fulfillment-recaps-enabled true`; needs Contracts, which the PartnerHQ team turns on);
+tagging also needs partner photos on. You can only read and share recaps of sponsors whose organization you can view;
+read-only hosts can read and download but not tag or share.
+
+```bash
+phq recaps show <contractId>                      # totals and one row per line item (--json for the full payload)
+phq recaps pdf <contractId> [--out ./recap.pdf]
+phq recaps tag <contractId> <lineItemId> 12 13    # tag partner photos; exits non-zero if any were skipped
+phq recaps untag <contractId> <lineItemId> 12
+phq recaps shares list <contractId>
+phq recaps shares create <contractId> [--expires-in-days 30]   # 1 to 365; anyone with the URL can view the recap
+phq recaps shares revoke <contractId> <shareId>   # asks for confirmation
+```
+
+Photos must belong to the contract's sponsor (`phq photos list --org <id>` finds them). A skipped photo is reported with a reason
+(`not_found`, or why it can't be tagged). The share URL is the only credential: treat it as private.
 
 ---
 
