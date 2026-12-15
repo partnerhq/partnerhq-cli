@@ -255,9 +255,13 @@ customer, so content that was injected into customer data could try to get an ag
   "permissions": {
     "ask": [
       "Bash(phq masquerade *)",
+      "Bash(partnerhq masquerade *)",
       "Bash(phq * masquerade *)",
+      "Bash(partnerhq * masquerade *)",
       "Bash(phq admin *)",
-      "Bash(phq * admin *)"
+      "Bash(partnerhq admin *)",
+      "Bash(phq * admin *)",
+      "Bash(partnerhq * admin *)"
     ]
   }
 }
@@ -271,33 +275,55 @@ customer, so content that was injected into customer data could try to get an ag
   "permissions": {
     "ask": [
       "Bash(phq photos delete *)",
+      "Bash(partnerhq photos delete *)",
       "Bash(phq photos bulk-delete *)",
+      "Bash(partnerhq photos bulk-delete *)",
       "Bash(phq * photos delete *)",
+      "Bash(partnerhq * photos delete *)",
       "Bash(phq * photos bulk-delete *)",
+      "Bash(partnerhq * photos bulk-delete *)",
       "Bash(phq recaps shares create *)",
+      "Bash(partnerhq recaps shares create *)",
       "Bash(phq * recaps shares create *)",
+      "Bash(partnerhq * recaps shares create *)",
       "Bash(phq recaps shares revoke *)",
+      "Bash(partnerhq recaps shares revoke *)",
       "Bash(phq * recaps shares revoke *)",
+      "Bash(partnerhq * recaps shares revoke *)",
       "Bash(phq recaps tag *)",
+      "Bash(partnerhq recaps tag *)",
       "Bash(phq * recaps tag *)",
+      "Bash(partnerhq * recaps tag *)",
       "Bash(phq recaps untag *)",
+      "Bash(partnerhq recaps untag *)",
       "Bash(phq * recaps untag *)",
+      "Bash(partnerhq * recaps untag *)",
       "Bash(phq sponsorships decline *)",
+      "Bash(partnerhq sponsorships decline *)",
       "Bash(phq sponsorships fulfill *)",
+      "Bash(partnerhq sponsorships fulfill *)",
       "Bash(phq sponsorships reopen *)",
+      "Bash(partnerhq sponsorships reopen *)",
       "Bash(phq sponsorships settings-update *)",
+      "Bash(partnerhq sponsorships settings-update *)",
       "Bash(phq * sponsorships decline *)",
+      "Bash(partnerhq * sponsorships decline *)",
       "Bash(phq * sponsorships fulfill *)",
+      "Bash(partnerhq * sponsorships fulfill *)",
       "Bash(phq * sponsorships reopen *)",
+      "Bash(partnerhq * sponsorships reopen *)",
       "Bash(phq * sponsorships settings-update *)",
+      "Bash(partnerhq * sponsorships settings-update *)",
       "Bash(phq events update *)",
-      "Bash(phq * events update *)"
+      "Bash(partnerhq events update *)",
+      "Bash(phq * events update *)",
+      "Bash(partnerhq * events update *)"
     ]
   }
 }
 ```
 
-The `phq * …` forms catch global flags in front of the subcommand (`phq --test masquerade start …`). These rules match
+`partnerhq` is an alias for `phq`, so every rule has a `partnerhq` twin. The `phq * …` forms catch global flags in front of the subcommand (`phq --test masquerade start …`). These rules match
 the command text, so a different launcher (`node dist/cli.js …`, a full path, `env X=y phq …`) needs its own rule or
 a PreToolUse hook.
 

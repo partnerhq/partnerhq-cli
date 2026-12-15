@@ -93,27 +93,44 @@ export function registerRecapsCommands(program: Command): void {
       const client = createClient({ test: g.test })
       const tagged: unknown[] = []
       const skipped: { id: unknown; reason: string }[] = []
-      let failed: { status: number; data: unknown } | undefined
+      let failed: { status?: number; data: unknown } | undefined
+      let reported = false
+      const report = (note?: string) => {
+        if (reported) return
+        reported = true
+        if (g.json) {
+          console.log(JSON.stringify({ tagged, skipped, ...(failed ? { error: failed.data } : {}), ...(note ? { note } : {}) }, null, 2))
+          return
+        }
+        if (tagged.length) printSuccess(`Tagged ${tagged.length} photo(s) to line item ${lineItemId}.`)
+        for (const s of skipped) console.error(chalk.red('✗') + ` Skipped ${s.id}: ${s.reason}`)
+        if (failed) console.error(chalk.red('✗') + ` (${failed.status ?? 'error'}) ${JSON.stringify(failed.data)}`)
+        if (note) console.error(chalk.red('✗') + ` ${note}`)
+      }
+      // The client's error interceptor exits the process on a failed request (5xx,
+      // network, 401...), so a later batch failing would hide what earlier batches
+      // tagged. Print the summary on the way out in that case.
+      process.once('exit', () => report(`Stopped early: ${tagged.length} of ${ids.length} photo(s) tagged, ${skipped.length} skipped before the failure.`))
       for (let i = 0; i < ids.length; i += MAX_TAG_BATCH) {
         const batch = ids.slice(i, i + MAX_TAG_BATCH)
-        const response = await withSpinner('Tagging photos...', () =>
-          client.post(`${contractBase(event, partnership, contractId)}/line_items/${lineItemId}/photos`, { photo_ids: batch }, { validateStatus: (s) => s < 500 })
-        )
-        const body = response.data as { tagged?: unknown[]; skipped?: { id: unknown; reason: string }[] }
-        tagged.push(...(body.tagged ?? []))
-        skipped.push(...(body.skipped ?? []))
-        if (response.status >= 400 && !body.skipped?.length) {
-          failed = { status: response.status, data: response.data }
+        try {
+          // 200 and 422 carry {tagged, skipped}; every other status goes to the interceptor.
+          const response = await withSpinner('Tagging photos...', () =>
+            client.post(`${contractBase(event, partnership, contractId)}/line_items/${lineItemId}/photos`, { photo_ids: batch }, { validateStatus: (s) => s === 200 || s === 422 })
+          )
+          const body = response.data as { tagged?: unknown[]; skipped?: { id: unknown; reason: string }[] }
+          tagged.push(...(body.tagged ?? []))
+          skipped.push(...(body.skipped ?? []))
+          if (response.status === 422 && !body.skipped?.length) {
+            failed = { status: response.status, data: response.data }
+            break
+          }
+        } catch (err) {
+          failed = { data: err instanceof Error ? err.message : String(err) }
           break
         }
       }
-      if (g.json) {
-        console.log(JSON.stringify({ tagged, skipped, ...(failed ? { error: failed.data } : {}) }, null, 2))
-      } else {
-        if (tagged.length) printSuccess(`Tagged ${tagged.length} photo(s) to line item ${lineItemId}.`)
-        for (const s of skipped) console.error(chalk.red('✗') + ` Skipped ${s.id}: ${s.reason}`)
-        if (failed) console.error(chalk.red('✗') + ` (${failed.status}) ${JSON.stringify(failed.data)}`)
-      }
+      report()
       if (failed || skipped.length > 0) process.exit(1)
     })
 
