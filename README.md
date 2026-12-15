@@ -272,14 +272,21 @@ customer, so content that was injected into customer data could try to get an ag
     "ask": [
       "Bash(phq photos delete *)",
       "Bash(phq photos bulk-delete *)",
+      "Bash(phq recaps shares create *)",
       "Bash(phq recaps shares revoke *)",
+      "Bash(phq recaps tag *)",
+      "Bash(phq recaps untag *)",
       "Bash(phq sponsorships decline *)",
       "Bash(phq sponsorships fulfill *)",
       "Bash(phq sponsorships reopen *)",
       "Bash(phq sponsorships settings-update *)",
       "Bash(phq events update * --sponsorships-enabled *)",
       "Bash(phq events update * --partner-photos-enabled *)",
-      "Bash(phq events update * --fulfillment-recaps-enabled *)"
+      "Bash(phq events update * --fulfillment-recaps-enabled *)",
+      "Bash(phq events update * --data *)",
+      "Bash(phq events update * --sponsorships-enabled=*)",
+      "Bash(phq events update * --partner-photos-enabled=*)",
+      "Bash(phq events update * --fulfillment-recaps-enabled=*)"
     ]
   }
 }
@@ -288,6 +295,11 @@ customer, so content that was injected into customer data could try to get an ag
 The `phq * …` forms catch global flags in front of the subcommand (`phq --test masquerade start …`). These rules match
 the command text, so a different launcher (`node dist/cli.js …`, a full path, `env X=y phq …`) needs its own rule or
 a PreToolUse hook.
+
+Rules on a flag are also easy to sidestep: the same change can be sent as `--data '{"sponsorships_enabled":true}'` or
+written `--flag=value`. The `--data` and `--flag=*` patterns above cover those forms for `events update`. If you gate
+another command on a flag, add its `--data *` and `--flag=*` siblings too, or gate the whole command
+(`Bash(phq events update *)`).
 
 ---
 

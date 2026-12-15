@@ -27,6 +27,24 @@ function verifyMasquerade(env: Environment, response: AxiosResponse): AxiosRespo
   return response
 }
 
+/**
+ * Error bodies fetched with responseType 'arraybuffer' (PDF downloads) arrive as
+ * a Buffer/ArrayBuffer. Decode them to JSON, or text when not JSON, so the
+ * server's message is printed instead of a byte dump.
+ */
+export function decodeErrorBody(data: unknown): unknown {
+  let bytes: Uint8Array | undefined
+  if (data instanceof ArrayBuffer) bytes = new Uint8Array(data)
+  else if (ArrayBuffer.isView(data)) bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+  if (!bytes) return data
+  const text = Buffer.from(bytes).toString('utf8')
+  try {
+    return JSON.parse(text)
+  } catch {
+    return text
+  }
+}
+
 export interface PaginatedResponse<T> {
   current_page: number
   per_page: number
@@ -66,7 +84,7 @@ export function createClient(opts: ApiOptions): AxiosInstance {
     (error: AxiosError) => {
       if (error.response) {
         const status = error.response.status
-        const data = error.response.data as Record<string, unknown>
+        const data = decodeErrorBody(error.response.data) as Record<string, unknown>
 
         if (status === 401) {
           const loginCmd = opts.test ? "'phq auth login --test'" : "'phq auth login'"
@@ -228,7 +246,7 @@ export function createMultipartClient(opts: ApiOptions): AxiosInstance {
     (error: AxiosError) => {
       if (error.response) {
         const status = error.response.status
-        const data = error.response.data as Record<string, unknown>
+        const data = decodeErrorBody(error.response.data) as Record<string, unknown>
         if (status === 401) {
           const loginCmd = opts.test ? "'phq auth login --test'" : "'phq auth login'"
           console.error(chalk.red('✗') + ` Unauthorized. Run ${chalk.cyan(loginCmd)} to re-authenticate.`)

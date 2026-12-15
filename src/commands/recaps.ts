@@ -125,9 +125,14 @@ export function registerRecapsCommands(program: Command): void {
       const g = getGlobalOpts(cmd)
       printBanner(g.test, g.json)
       const { event, partnership } = requireEventAndPartnership(g)
+      const days = /^\d+$/.test(String(opts.expiresInDays).trim()) ? Number(opts.expiresInDays) : NaN
+      if (!(days >= 1 && days <= 365)) {
+        console.error(chalk.red('✗') + ` Invalid --expires-in-days "${opts.expiresInDays}". Use a whole number from 1 to 365.`)
+        process.exit(1)
+      }
       const client = createClient({ test: g.test })
       const response = await withSpinner('Creating link...', () =>
-        client.post(`${contractBase(event, partnership, contractId)}/recap/shares`, { expires_in_days: Number(opts.expiresInDays) })
+        client.post(`${contractBase(event, partnership, contractId)}/recap/shares`, { expires_in_days: days })
       )
       printObject(response.data, { json: g.json })
     })
