@@ -12,6 +12,18 @@ type Row = Record<string, any>
 const ROW_COLS = ['id', 'label', 'status', 'due_on', 'photos_total', 'proofs']
 const SHARE_COLS = ['id', 'url', 'expires_at', 'created_by']
 
+const MAX_TAG_BATCH = 100 // the server keeps only the first 100 photo_ids per request
+
+/** Exit 1 unless every value is a positive integer; returns them as strings, safe in a URL path. */
+function requireIds(what: string, values: string[]): string[] {
+  const bad = values.filter((v) => !/^[1-9]\d*$/.test(String(v)))
+  if (bad.length) {
+    console.error(chalk.red('✗') + ` Invalid ${what}: ${bad.map((v) => JSON.stringify(v)).join(', ')}. Expected positive whole numbers.`)
+    process.exit(1)
+  }
+  return values.map(String)
+}
+
 export function registerRecapsCommands(program: Command): void {
   const cmd = program
     .command('recaps')
@@ -27,6 +39,7 @@ export function registerRecapsCommands(program: Command): void {
     .command('show <contractId>')
     .description('Show the recap for a contract: totals and one row per line item')
     .action(async (contractId, _opts, cmd) => {
+      requireIds('contract id', [contractId])
       const g = getGlobalOpts(cmd)
       printBanner(g.test, g.json)
       const { event, partnership } = requireEventAndPartnership(g)
@@ -52,6 +65,7 @@ export function registerRecapsCommands(program: Command): void {
     .description('Download the recap as a PDF')
     .option('--out <file>', 'Output file (default: the server’s file name in the current directory)')
     .action(async (contractId, opts, cmd) => {
+      requireIds('contract id', [contractId])
       const g = getGlobalOpts(cmd)
       printBanner(g.test, g.json)
       const { event, partnership } = requireEventAndPartnership(g)
@@ -70,28 +84,44 @@ export function registerRecapsCommands(program: Command): void {
     .command('tag <contractId> <lineItemId> <photoIds...>')
     .description('Tag partner photos as proof for a line item. Exits non-zero if any photo was skipped')
     .action(async (contractId, lineItemId, photoIds: string[], _opts, cmd) => {
+      requireIds('contract id', [contractId])
+      requireIds('line item id', [lineItemId])
+      const ids = requireIds('photo id', photoIds)
       const g = getGlobalOpts(cmd)
       printBanner(g.test, g.json)
       const { event, partnership } = requireEventAndPartnership(g)
       const client = createClient({ test: g.test })
-      const response = await withSpinner('Tagging photos...', () =>
-        client.post(`${contractBase(event, partnership, contractId)}/line_items/${lineItemId}/photos`, { photo_ids: photoIds }, { validateStatus: (s) => s < 500 })
-      )
-      const { tagged = [], skipped = [] } = response.data as { tagged?: unknown[]; skipped?: { id: unknown; reason: string }[] }
+      const tagged: unknown[] = []
+      const skipped: { id: unknown; reason: string }[] = []
+      let failed: { status: number; data: unknown } | undefined
+      for (let i = 0; i < ids.length; i += MAX_TAG_BATCH) {
+        const batch = ids.slice(i, i + MAX_TAG_BATCH)
+        const response = await withSpinner('Tagging photos...', () =>
+          client.post(`${contractBase(event, partnership, contractId)}/line_items/${lineItemId}/photos`, { photo_ids: batch }, { validateStatus: (s) => s < 500 })
+        )
+        const body = response.data as { tagged?: unknown[]; skipped?: { id: unknown; reason: string }[] }
+        tagged.push(...(body.tagged ?? []))
+        skipped.push(...(body.skipped ?? []))
+        if (response.status >= 400 && !body.skipped?.length) {
+          failed = { status: response.status, data: response.data }
+          break
+        }
+      }
       if (g.json) {
-        console.log(JSON.stringify(response.data, null, 2))
+        console.log(JSON.stringify({ tagged, skipped, ...(failed ? { error: failed.data } : {}) }, null, 2))
       } else {
         if (tagged.length) printSuccess(`Tagged ${tagged.length} photo(s) to line item ${lineItemId}.`)
         for (const s of skipped) console.error(chalk.red('✗') + ` Skipped ${s.id}: ${s.reason}`)
-        if (response.status >= 400 && !skipped.length) console.error(chalk.red('✗') + ` (${response.status}) ${JSON.stringify(response.data)}`)
+        if (failed) console.error(chalk.red('✗') + ` (${failed.status}) ${JSON.stringify(failed.data)}`)
       }
-      if (response.status >= 400 || skipped.length > 0) process.exit(1)
+      if (failed || skipped.length > 0) process.exit(1)
     })
 
   cmd
     .command('untag <contractId> <lineItemId> <photoId>')
     .description('Remove a photo’s tag from a line item (the photo stays)')
     .action(async (contractId, lineItemId, photoId, _opts, cmd) => {
+      requireIds('id', [contractId, lineItemId, photoId])
       const g = getGlobalOpts(cmd)
       printBanner(g.test, g.json)
       const { event, partnership } = requireEventAndPartnership(g)
@@ -108,6 +138,7 @@ export function registerRecapsCommands(program: Command): void {
     .command('list <contractId>')
     .description('List the contract’s active share links')
     .action(async (contractId, _opts, cmd) => {
+      requireIds('contract id', [contractId])
       const g = getGlobalOpts(cmd)
       printBanner(g.test, g.json)
       const { event, partnership } = requireEventAndPartnership(g)
@@ -122,6 +153,7 @@ export function registerRecapsCommands(program: Command): void {
     .description('Create a share link (treat the URL as private)')
     .option('--expires-in-days <n>', 'Days until it stops working, 1 to 365', '30')
     .action(async (contractId, opts, cmd) => {
+      requireIds('contract id', [contractId])
       const g = getGlobalOpts(cmd)
       printBanner(g.test, g.json)
       const { event, partnership } = requireEventAndPartnership(g)
@@ -141,6 +173,7 @@ export function registerRecapsCommands(program: Command): void {
     .command('revoke <contractId> <shareId>')
     .description('Revoke a share link so it stops working at once')
     .action(async (contractId, shareId, _opts, cmd) => {
+      requireIds('id', [contractId, shareId])
       const g = getGlobalOpts(cmd)
       printBanner(g.test, g.json)
       if (!g.yes) await confirmOrExit(`Revoke share link ${shareId}?`)
