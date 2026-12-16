@@ -224,7 +224,8 @@ export function createMultipartClient(opts: ApiOptions): AxiosInstance {
   })
 
   client.interceptors.response.use(
-    (response) => verifyMasquerade(env, response),
+    // An error a caller handles itself returned no data, so skip the masquerade tripwire.
+    (response) => ((response.config as any)?.ownErrors && response.status >= 400 ? response : verifyMasquerade(env, response)),
     (error: AxiosError) => {
       // A caller that handles its own failures (e.g. to explain what was already saved).
       if ((error.config as any)?.ownErrors) return Promise.reject(error)

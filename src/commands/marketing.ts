@@ -68,8 +68,15 @@ function buildRecord(opts: Row, extra: Row = {}): Row {
     process.exit(1)
   }
   // --set/--data may give "true"/"false" strings.
-  if (record.published === 'true') record.published = true
-  if (record.published === 'false') record.published = false
+  if (typeof record.published === 'string') {
+    const v = record.published.trim().toLowerCase()
+    if (['true', 't', '1', 'yes', 'y', 'on'].includes(v)) record.published = true
+    else if (['false', 'f', '0', 'no', 'n', 'off', ''].includes(v)) record.published = false
+    else {
+      printError(`published must be true or false, got "${record.published}"`)
+      process.exit(1)
+    }
+  }
   if (opts.publish) record.published = true
   if (opts.draft) record.published = false
   return record
@@ -147,7 +154,8 @@ async function send(
     console.error(method === 'post'
       ? `The ${col.singular} was created without its image (${ref}, #${saved.id}, ${state}).`
       : `The other changes to ${ref} (#${saved.id}, ${state}) were saved; only the image was not.`)
-    console.error(`Retry just the image with: phq admin marketing ${col.name} update ${ref} --image <file>`)
+    const flags = `${g.test ? ' --test' : ''}${publishWithImage ? ' --publish' : ''}`
+    console.error(`Retry just the image with: phq admin marketing ${col.name} update ${ref} --image <file>${flags}`)
   }
   process.exit(1)
 }
@@ -268,6 +276,7 @@ export function registerMarketingCommands(admin: Command): void {
           const record: Row = { path: normalized }
           if (opts.title !== undefined) record.title = opts.title
           if (opts.description !== undefined) record.meta_description = opts.description
+          // The server filters by exact path (partnerhq#904), so this is 0 or 1 result.
           const list = await withSpinner('Looking up page override...', () =>
             client.get(url(), { params: { path: normalized, per_page: 250 } })
           )
