@@ -175,7 +175,7 @@ export function registerMarketingCommands(admin: Command): void {
       return c
     }
 
-    const create = addFieldOpts(cmd.command('create').description(`Create a ${col.singular}`))
+    const create = addFieldOpts(cmd.command('create').description(`Create ${/^[aeiouAEIOU]/.test(col.singular) ? 'an' : 'a'} ${col.singular}`))
     if (col.name === 'redirects') create.arguments('[from] [to]').description('Create a redirect: create /old /new (or use --set from_path=... to_path=...)')
     create.action(async (...args: any[]) => {
       const c: Command = args[args.length - 1]
@@ -191,7 +191,7 @@ export function registerMarketingCommands(admin: Command): void {
       printSaved(rec, 'Created', col, g.json)
     })
 
-    addFieldOpts(cmd.command('update <id|slug>').description(`Update a ${col.singular}`)).action(async (id, opts, c) => {
+    addFieldOpts(cmd.command('update <id|slug>').description(`Edit ${/^[aeiouAEIOU]/.test(col.singular) ? 'an' : 'a'} ${col.singular}`)).action(async (id, opts, c) => {
       const g = getGlobalOpts(c)
       printBanner(g.test, g.json)
       const rec = await send(g, 'patch', url(id), buildRecord(opts), col, opts)
@@ -200,7 +200,7 @@ export function registerMarketingCommands(admin: Command): void {
 
     cmd
       .command('delete <id|slug>')
-      .description(`Delete a ${col.singular} (requires --yes)`)
+      .description(`Delete one ${col.singular} (requires --yes)`)
       .action(async (id, _opts, c) => {
         const g = getGlobalOpts(c)
         printBanner(g.test, g.json)
@@ -252,7 +252,7 @@ export function registerMarketingCommands(admin: Command): void {
       const res = await withSpinner('Fetching form submissions...', () =>
         client.get(`${base}/form-submissions`, { params: { page: opts.page, per_page: opts.perPage } })
       )
-      printList(res.data as PaginatedResponse<Row>, ['id', 'form', 'name', 'email', 'created_at'], { json: g.json })
+      printList(res.data as PaginatedResponse<Row>, ['id', 'form_name', 'title', 'page_path', 'created_at'], { json: g.json })
     })
   subs
     .command('get <id>')
