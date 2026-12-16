@@ -89,12 +89,19 @@ async function send(
   let filePath: string | undefined
   if (col.image && opts.image) {
     filePath = path.resolve(opts.image)
-    if (!fs.existsSync(filePath)) {
-      printError(`File not found: ${filePath}`)
+    try {
+      if (!fs.statSync(filePath).isFile()) throw new Error('not a file')
+      fs.accessSync(filePath, fs.constants.R_OK)
+    } catch {
+      printError(`Not a readable file: ${filePath}`)
       process.exit(1)
     }
   }
   if (col.image && opts.removeImage) record[`remove_${col.image}_upload`] = true
+  if (method === 'patch' && Object.keys(record).length === 0 && !filePath) {
+    printError('Nothing to update: pass --set, --data, --publish/--draft, --image or --remove-image')
+    process.exit(1)
+  }
 
   let saved: Row | undefined
   if (method === 'post' || Object.keys(record).length > 0 || !filePath) {
@@ -107,8 +114,18 @@ async function send(
   const form = new FormData()
   form.append(`record[${col.image}_upload]`, fs.createReadStream(filePath), { filename: path.basename(filePath) })
   const client = createMultipartClient({ test: g.test })
-  const res = await withSpinner('Uploading image...', () => client.patch(imageUrl, form, { headers: form.getHeaders() }))
-  return res.data as Row
+  try {
+    const res = await withSpinner('Uploading image...', () => client.patch(imageUrl, form, { headers: form.getHeaders() }))
+    return res.data as Row
+  } catch (err: any) {
+    printError(`Image upload failed: ${err?.response?.data?.error ?? err?.message ?? err}`)
+    if (method === 'post') {
+      const ref = saved!.slug ?? saved!.id
+      console.error(`The ${col.singular} was created without its image (${ref}, #${saved!.id}${saved!.published ? ', published' : ', draft'}).`)
+      console.error(`Retry just the image with: phq admin marketing ${col.name} update ${ref} --image <file>`)
+    }
+    process.exit(1)
+  }
 }
 
 function printSaved(rec: Row, verb: string, col: Collection, json: boolean): void {
