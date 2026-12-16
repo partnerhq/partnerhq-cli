@@ -110,22 +110,33 @@ async function send(
   }
   if (!filePath) return saved as Row
 
-  const imageUrl = method === 'post' ? `${url}/${saved!.id}` : url
+  // After a JSON save, target the saved id: the fields may have changed the slug.
+  const imageUrl = saved ? `${base}/${col.name}/${saved.id}` : url
   const form = new FormData()
   form.append(`record[${col.image}_upload]`, fs.createReadStream(filePath), { filename: path.basename(filePath) })
   const client = createMultipartClient({ test: g.test })
+  let failure: string | undefined
   try {
-    const res = await withSpinner('Uploading image...', () => client.patch(imageUrl, form, { headers: form.getHeaders() }))
-    return res.data as Row
+    // validateStatus: errors come back here, not to the interceptor (which exits).
+    const res = await withSpinner('Uploading image...', () =>
+      client.patch(imageUrl, form, { headers: form.getHeaders(), validateStatus: () => true })
+    )
+    if (res.status < 400) return res.data as Row
+    const d = res.data as any
+    failure = `${res.status} ${typeof d?.error === 'string' ? d.error : JSON.stringify(d?.errors ?? d?.error ?? d)}`
   } catch (err: any) {
-    printError(`Image upload failed: ${err?.response?.data?.error ?? err?.message ?? err}`)
-    if (method === 'post') {
-      const ref = saved!.slug ?? saved!.id
-      console.error(`The ${col.singular} was created without its image (${ref}, #${saved!.id}${saved!.published ? ', published' : ', draft'}).`)
-      console.error(`Retry just the image with: phq admin marketing ${col.name} update ${ref} --image <file>`)
-    }
-    process.exit(1)
+    failure = err?.message ?? String(err)
   }
+  printError(`Image upload failed: ${failure}`)
+  if (saved) {
+    const ref = saved.slug ?? saved.id
+    const state = saved.published ? 'published' : 'draft'
+    console.error(method === 'post'
+      ? `The ${col.singular} was created without its image (${ref}, #${saved.id}, ${state}).`
+      : `The other changes to ${ref} (#${saved.id}, ${state}) were saved; only the image was not.`)
+    console.error(`Retry just the image with: phq admin marketing ${col.name} update ${ref} --image <file>`)
+  }
+  process.exit(1)
 }
 
 function printSaved(rec: Row, verb: string, col: Collection, json: boolean): void {
