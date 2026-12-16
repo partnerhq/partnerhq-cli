@@ -226,6 +226,8 @@ export function createMultipartClient(opts: ApiOptions): AxiosInstance {
   client.interceptors.response.use(
     (response) => verifyMasquerade(env, response),
     (error: AxiosError) => {
+      // A caller that handles its own failures (e.g. to explain what was already saved).
+      if ((error.config as any)?.ownErrors) return Promise.reject(error)
       if (error.response) {
         const status = error.response.status
         const data = error.response.data as Record<string, unknown>

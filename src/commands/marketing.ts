@@ -40,7 +40,9 @@ function parseSets(sets: string[]): Row {
       process.exit(1)
     }
     let value = s.slice(i + 1)
-    if (value.startsWith('@')) {
+    if (value.startsWith('@@')) {
+      value = value.slice(1) // @@ escapes a literal leading @
+    } else if (value.startsWith('@')) {
       try {
         value = fs.readFileSync(value.slice(1), 'utf8')
       } catch (err) {
@@ -65,6 +67,9 @@ function buildRecord(opts: Row, extra: Row = {}): Row {
     printError('Pass only one of --publish and --draft')
     process.exit(1)
   }
+  // --set/--data may give "true"/"false" strings.
+  if (record.published === 'true') record.published = true
+  if (record.published === 'false') record.published = false
   if (opts.publish) record.published = true
   if (opts.draft) record.published = false
   return record
@@ -117,7 +122,8 @@ async function send(
   if (!filePath) return saved as Row
 
   // After a JSON save, target the saved id: the fields may have changed the slug.
-  const imageUrl = saved ? `${base}/${col.name}/${saved.id}` : url
+  // Slug first: the server looks up slugs before ids, and slugs may be all digits.
+  const imageUrl = saved ? `${base}/${col.name}/${encodeURIComponent(String(saved.slug ?? saved.id))}` : url
   const form = new FormData()
   form.append(`record[${col.image}_upload]`, fs.createReadStream(filePath), { filename: path.basename(filePath) })
   if (publishWithImage) form.append('record[published]', 'true')
@@ -126,7 +132,7 @@ async function send(
   try {
     // validateStatus: errors come back here, not to the interceptor (which exits).
     const res = await withSpinner('Uploading image...', () =>
-      client.patch(imageUrl, form, { headers: form.getHeaders(), validateStatus: () => true })
+      client.patch(imageUrl, form, { headers: form.getHeaders(), validateStatus: () => true, ownErrors: true } as any)
     )
     if (res.status < 400) return res.data as Row
     const d = res.data as any

@@ -295,7 +295,7 @@ PHQ admins can edit the www.partnerhq.com content (updates, knowledge base artic
 testimonials, FAQs, page SEO overrides, redirects) without a code change. Collections: `updates`, `kb-articles`,
 `use-cases`, `team-members`, `testimonials`, `faqs`, `pages`, `redirects`; each has `list`, `get <id|slug>`, `create`,
 `update <id|slug>` and `delete <id|slug> --yes`. Fields come from `--data '<json>'` / `--data @file.json` and repeatable
-`--set key=value` (`--set body_html=@body.html` reads a file; `--set` wins over `--data`). Use `--publish` / `--draft`
+`--set key=value` (`--set body_html=@body.html` reads a file, `@@` for a literal leading `@`; `--set` wins over `--data`). Use `--publish` / `--draft`
 to set `published`; `create` makes a **draft** unless you pass `--publish`. Image collections (updates, kb-articles, use-cases: `image`; team-members: `photo`;
 testimonials: `avatar`) take `--image <file>` and `--remove-image`.
 
