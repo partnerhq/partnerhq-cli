@@ -17,6 +17,11 @@ interface Collection {
   columns: string[]
 }
 
+// The table word-wraps every cell, which stalls on a page-sized HTML string.
+const clip = (rec: Row): Row =>
+  Object.fromEntries(Object.entries(rec).map(([k, v]) =>
+    [k, typeof v === 'string' && v.length > 300 ? `${v.slice(0, 200)}… (${v.length} chars; use --json for all of it)` : v]))
+
 const refArg = (col: { name: string }) => (col.name === 'custom-pages' ? 'id|path' : 'id|slug')
 
 const COLLECTIONS: Collection[] = [
@@ -226,7 +231,7 @@ export function registerMarketingCommands(admin: Command): void {
         const id = await resolveRef(g, col, ref)
         const client = createClient({ test: g.test })
         const res = await withSpinner('Fetching...', () => client.get(url(id), { notFound: `No ${col.singular} with id or slug "${id}"` } as any))
-        printObject(res.data, { json: g.json })
+        printObject(g.json ? res.data : clip(res.data), { json: g.json })
       })
 
     const addFieldOpts = (c: Command) => {
