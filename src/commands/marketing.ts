@@ -106,6 +106,8 @@ async function send(
   // Publish only once the image is in, so a failed upload never leaves a live record without it.
   const publishWithImage = Boolean(filePath) && record.published === true
   if (publishWithImage) delete record.published
+  // The server defaults new records to published; the CLI creates drafts unless --publish.
+  if (method === 'post' && 'published' in record === false && hasPublishedFlag(col)) record.published = false
 
   let saved: Row | undefined
   if (method === 'post' || Object.keys(record).length > 0 || !filePath) {
@@ -143,6 +145,9 @@ async function send(
   }
   process.exit(1)
 }
+
+// Collections with a published flag (pages and redirects have none).
+const hasPublishedFlag = (col: Collection) => col.name !== 'pages' && col.name !== 'redirects'
 
 function printSaved(rec: Row, verb: string, col: Collection, json: boolean): void {
   if (json) return printObject(rec, { json: true })

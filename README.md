@@ -296,7 +296,7 @@ testimonials, FAQs, page SEO overrides, redirects) without a code change. Collec
 `use-cases`, `team-members`, `testimonials`, `faqs`, `pages`, `redirects`; each has `list`, `get <id|slug>`, `create`,
 `update <id|slug>` and `delete <id|slug> --yes`. Fields come from `--data '<json>'` / `--data @file.json` and repeatable
 `--set key=value` (`--set body_html=@body.html` reads a file; `--set` wins over `--data`). Use `--publish` / `--draft`
-to set `published`. Image collections (updates, kb-articles, use-cases: `image`; team-members: `photo`;
+to set `published`; `create` makes a **draft** unless you pass `--publish`. Image collections (updates, kb-articles, use-cases: `image`; team-members: `photo`;
 testimonials: `avatar`) take `--image <file>` and `--remove-image`.
 
 ```bash
