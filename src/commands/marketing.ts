@@ -174,9 +174,10 @@ function printSaved(rec: Row, verb: string, col: Collection, json: boolean): voi
   if (rec.preview_url) console.log(`Preview (draft, 7 days): ${rec.preview_url}`)
 }
 
-/** Custom pages are addressed by id, or by a path starting with "/". */
+/** Custom pages are addressed by id, or by path (/platform/x, platform/x/, or a full URL). The server filters ?path= exactly (partnerhq#907). */
 async function resolveRef(g: { test: boolean }, col: Collection, ref: string): Promise<string> {
-  if (col.name !== 'custom-pages' || !ref.startsWith('/')) return ref
+  if (col.name !== 'custom-pages' || /^\d+$/.test(ref)) return ref
+  ref = '/' + ref.replace(/^https?:\/\/[^/]+/, '').replace(/[?#].*$/, '').replace(/^\/+|\/+$/g, '')
   const client = createClient({ test: g.test })
   const res = await withSpinner('Looking up page...', () => client.get(`${base}/${col.name}`, { params: { path: ref, per_page: 250 } }))
   const found = (res.data as PaginatedResponse<Row>).collection.find((r) => r.path === ref)
@@ -330,7 +331,14 @@ export function registerMarketingCommands(admin: Command): void {
       form.append('record[file_upload]', fs.createReadStream(filePath), { filename: path.basename(filePath) })
       if (opts.description) form.append('record[description]', opts.description)
       const client = createMultipartClient({ test: g.test })
-      const res = await withSpinner('Uploading...', () => client.post(assetsUrl, form, { headers: form.getHeaders() }))
+      const res = await withSpinner('Uploading...', () =>
+        client.post(assetsUrl, form, { headers: form.getHeaders(), validateStatus: () => true, ownErrors: true } as any)
+      )
+      if (res.status >= 400) {
+        const d = res.data as any
+        printError(`Upload failed: ${res.status} ${typeof d?.error === 'string' ? d.error : JSON.stringify(d?.errors ?? d?.error ?? d)}`)
+        process.exit(1)
+      }
       const rec = res.data as Row
       if (g.json) return printObject(rec, { json: true })
       printSuccess(`Uploaded asset ${rec.id}`)
