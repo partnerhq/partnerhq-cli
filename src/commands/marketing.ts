@@ -103,6 +103,10 @@ async function send(
     process.exit(1)
   }
 
+  // Publish only once the image is in, so a failed upload never leaves a live record without it.
+  const publishWithImage = Boolean(filePath) && record.published === true
+  if (publishWithImage) delete record.published
+
   let saved: Row | undefined
   if (method === 'post' || Object.keys(record).length > 0 || !filePath) {
     const client = createClient({ test: g.test })
@@ -114,6 +118,7 @@ async function send(
   const imageUrl = saved ? `${base}/${col.name}/${saved.id}` : url
   const form = new FormData()
   form.append(`record[${col.image}_upload]`, fs.createReadStream(filePath), { filename: path.basename(filePath) })
+  if (publishWithImage) form.append('record[published]', 'true')
   const client = createMultipartClient({ test: g.test })
   let failure: string | undefined
   try {
@@ -253,7 +258,7 @@ export function registerMarketingCommands(admin: Command): void {
           if (opts.title !== undefined) record.title = opts.title
           if (opts.description !== undefined) record.meta_description = opts.description
           const list = await withSpinner('Looking up page override...', () =>
-            client.get(url(), { params: { path: normalized } })
+            client.get(url(), { params: { path: normalized, per_page: 250 } })
           )
           const existing = (list.data as PaginatedResponse<Row>).collection.find((p) => p.path === normalized)
           const rec = existing
