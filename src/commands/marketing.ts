@@ -178,7 +178,7 @@ function printSaved(rec: Row, verb: string, col: Collection, json: boolean): voi
 async function resolveRef(g: { test: boolean }, col: Collection, ref: string): Promise<string> {
   if (col.name !== 'custom-pages' || !ref.startsWith('/')) return ref
   const client = createClient({ test: g.test })
-  const res = await withSpinner('Looking up page...', () => client.get(`${base}/${col.name}`, { params: { path: ref } }))
+  const res = await withSpinner('Looking up page...', () => client.get(`${base}/${col.name}`, { params: { path: ref, per_page: 250 } }))
   const found = (res.data as PaginatedResponse<Row>).collection.find((r) => r.path === ref)
   if (!found) {
     printError(`No ${col.singular} at ${ref}`)
