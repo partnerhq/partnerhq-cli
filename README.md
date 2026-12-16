@@ -12,6 +12,7 @@ You can invoke the CLI using either `partnerhq` or `phq` — they are identical.
 - [Quick Start](#quick-start)
 - [Authentication](#authentication)
 - [Masquerading (PHQ admins)](#masquerading-phq-admins)
+- [Marketing site (admins)](#marketing-site-admins)
 - [Persistent Configuration](#persistent-configuration)
 - [Environment Variables](#environment-variables)
 - [Test Mode](#test-mode)
@@ -287,6 +288,42 @@ the command text, so a different launcher (`node dist/cli.js …`, a full path, 
 a PreToolUse hook.
 
 ---
+
+## Marketing site (admins)
+
+PHQ admins can edit the www.partnerhq.com content (updates, knowledge base articles, use cases, team members,
+testimonials, FAQs, page SEO overrides, redirects) without a code change. Collections: `updates`, `kb-articles`,
+`use-cases`, `team-members`, `testimonials`, `faqs`, `pages`, `redirects`; each has `list`, `get <id|slug>`, `create`,
+`update <id|slug>` and `delete <id|slug> --yes`. Fields come from `--data '<json>'` / `--data @file.json` and repeatable
+`--set key=value` (`--set body_html=@body.html` reads a file, `@@` for a literal leading `@`; `--set` wins over `--data`). Use `--publish` / `--draft`
+to set `published`; `create` makes a **draft** unless you pass `--publish`. Image collections (updates, kb-articles, use-cases: `image`; team-members: `photo`;
+testimonials: `avatar`) take `--image <file>` and `--remove-image`.
+
+```bash
+# Create a draft update with an image; the output includes a Preview URL (draft, valid 7 days)
+phq admin marketing updates create --draft --image ./hero.png \
+  --set title="Faster check-in" --set category=Product --set released_on=2026-12-16 \
+  --set summary_html="<p>Check-in is faster.</p>" --set body_html=@body.html
+
+# Review, then publish
+phq admin marketing updates list --drafts
+phq admin marketing updates update faster-check-in --publish
+
+# Edit an SEO title / description for a static page (creates or updates the override)
+phq admin marketing pages set /pricing --title "Pricing | PartnerHQ" --description "Plans for every event."
+
+# Add a redirect, FAQ filtering, tags via --data
+phq admin marketing redirects create /old-page /new-page
+phq admin marketing faqs list --faq-page demo
+phq admin marketing use-cases update acme --data '{"tags":[{"facet":"industry","name":"Festivals"}]}'
+
+# Read form submissions (read-only)
+phq admin marketing form-submissions list
+phq admin marketing form-submissions get 42
+
+# Deleting needs --yes (no prompt, so agents must be explicit)
+phq admin marketing testimonials delete 7 --yes
+```
 
 ## Persistent Configuration
 

@@ -2,6 +2,7 @@ import { Command } from 'commander'
 import { createClient, withSpinner, PaginatedResponse } from '../api-client'
 import { printList, printBanner, printObject, printSuccess } from '../output'
 import { getGlobalOpts } from '../global-opts'
+import { registerMarketingCommands } from './marketing'
 
 type Row = Record<string, any>
 
@@ -84,6 +85,8 @@ export function registerAdminCommands(program: Command): void {
         ? 'New user: they get a confirm-email message and a set-password link (the link expires in 6 hours; resend with "Forgot password").'
         : 'Existing user set as owner; their login is unchanged.')
     })
+
+  registerMarketingCommands(admin)
 }
 
 export async function fetchProjects(test: boolean, params: Row): Promise<PaginatedResponse<Row>> {
