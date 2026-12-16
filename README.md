@@ -293,7 +293,7 @@ a PreToolUse hook.
 
 PHQ admins can edit the www.partnerhq.com content (updates, knowledge base articles, use cases, team members,
 testimonials, FAQs, page SEO overrides, redirects) without a code change. Collections: `updates`, `kb-articles`,
-`use-cases`, `team-members`, `testimonials`, `faqs`, `pages`, `redirects`; each has `list`, `get <id|slug>`, `create`,
+`use-cases`, `team-members`, `testimonials`, `faqs`, `pages`, `redirects`, `custom-pages`; each has `list`, `get <id|slug>`, `create`,
 `update <id|slug>` and `delete <id|slug> --yes`. Fields come from `--data '<json>'` / `--data @file.json` and repeatable
 `--set key=value` (`--set body_html=@body.html` reads a file, `@@` for a literal leading `@`; `--set` wins over `--data`). Use `--publish` / `--draft`
 to set `published`; `create` makes a **draft** unless you pass `--publish`. Image collections (updates, kb-articles, use-cases: `image`; team-members: `photo`;
@@ -320,6 +320,16 @@ phq admin marketing use-cases update acme --data '{"tags":[{"facet":"industry","
 # Read form submissions (read-only)
 phq admin marketing form-submissions list
 phq admin marketing form-submissions get 42
+
+# Custom pages: free-form body HTML between the site nav and footer, in the site's existing Webflow classes
+# (inline <style>/<script> allowed). The path must not already exist; /platform/* pages are auto-listed on /platform.
+# Draft -> preview -> publish. get/update/delete accept the path instead of the id.
+phq admin marketing assets upload ./diagram.png --description "Platform diagram"   # prints the URL for body_html
+phq admin marketing custom-pages create --set path=/platform/example --set title="Example" \
+  --set meta_description="An example." --set body_html=@body.html     # draft; prints Public and Preview URLs
+phq admin marketing custom-pages update /platform/example --publish
+phq admin marketing assets list
+phq admin marketing assets delete 3 --yes
 
 # Deleting needs --yes (no prompt, so agents must be explicit)
 phq admin marketing testimonials delete 7 --yes
