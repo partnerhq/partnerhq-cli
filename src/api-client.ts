@@ -67,6 +67,12 @@ export function createClient(opts: ApiOptions): AxiosInstance {
       if (error.response) {
         const status = error.response.status
         const data = error.response.data as Record<string, unknown>
+        // Commands outside the event/partnership tree pass their own not-found message.
+        const notFound = (error.config as any)?.notFound
+        if (status === 404 && notFound) {
+          console.error(chalk.red('✗') + ' ' + notFound)
+          process.exit(1)
+        }
 
         if (status === 401) {
           const loginCmd = opts.test ? "'phq auth login --test'" : "'phq auth login'"

@@ -29,6 +29,7 @@ const COLLECTIONS: Collection[] = [
 ]
 
 const base = '/api/v1/admin/marketing'
+const NOT_FOUND = 'Not found: no record with that id or slug (list the collection to check)'
 
 /** Parse repeatable --set key=value; a value starting with @ is read from that file as a string. */
 function parseSets(sets: string[]): Row {
@@ -124,7 +125,7 @@ async function send(
   let saved: Row | undefined
   if (method === 'post' || Object.keys(record).length > 0 || !filePath) {
     const client = createClient({ test: g.test })
-    saved = (await withSpinner('Saving...', () => client[method](url, { record }))).data as Row
+    saved = (await withSpinner('Saving...', () => client[method](url, { record }, { notFound: NOT_FOUND } as any))).data as Row
   }
   if (!filePath) return saved as Row
 
@@ -206,7 +207,7 @@ export function registerMarketingCommands(admin: Command): void {
         const g = getGlobalOpts(c)
         printBanner(g.test, g.json)
         const client = createClient({ test: g.test })
-        const res = await withSpinner('Fetching...', () => client.get(url(id)))
+        const res = await withSpinner('Fetching...', () => client.get(url(id), { notFound: `No ${col.singular} with id or slug "${id}"` } as any))
         printObject(res.data, { json: g.json })
       })
 
@@ -256,7 +257,7 @@ export function registerMarketingCommands(admin: Command): void {
           process.exit(1)
         }
         const client = createClient({ test: g.test })
-        await withSpinner('Deleting...', () => client.delete(url(id)))
+        await withSpinner('Deleting...', () => client.delete(url(id), { notFound: `No ${col.singular} with id or slug "${id}"` } as any))
         if (g.json) return printObject({ deleted: true }, { json: true })
         printSuccess(`Deleted ${col.singular} ${id}`)
       })
@@ -311,7 +312,7 @@ export function registerMarketingCommands(admin: Command): void {
       const g = getGlobalOpts(c)
       printBanner(g.test, g.json)
       const client = createClient({ test: g.test })
-      const res = await withSpinner('Fetching...', () => client.get(`${base}/form-submissions/${encodeURIComponent(id)}`))
+      const res = await withSpinner('Fetching...', () => client.get(`${base}/form-submissions/${encodeURIComponent(id)}`, { notFound: `No form submission ${id}` } as any))
       printObject(res.data, { json: g.json })
     })
 }
