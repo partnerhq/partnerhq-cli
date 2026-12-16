@@ -70,25 +70,10 @@ function buildRecord(opts: Row, extra: Row = {}): Row {
   return record
 }
 
-function appendField(form: FormData, key: string, value: unknown): void {
-  if (value === null || value === undefined) {
-    form.append(key, '')
-  } else if (Array.isArray(value)) {
-    for (const item of value) {
-      if (item !== null && typeof item === 'object') {
-        for (const [k, v] of Object.entries(item)) appendField(form, `${key}[][${k}]`, v)
-      } else {
-        appendField(form, `${key}[]`, item)
-      }
-    }
-  } else if (typeof value === 'object') {
-    for (const [k, v] of Object.entries(value)) appendField(form, `${key}[${k}]`, v)
-  } else {
-    form.append(key, String(value))
-  }
-}
-
-/** Send a record as JSON, or as multipart when an image file is attached. */
+/**
+ * Fields always go as JSON, so [] and null mean the same thing with or without
+ * --image. An image is a second, multipart request carrying only the file.
+ */
 async function send(
   g: { test: boolean },
   method: 'post' | 'patch',
@@ -97,22 +82,32 @@ async function send(
   col: Collection,
   opts: Row
 ): Promise<Row> {
-  if (col.image && opts.removeImage) record[`remove_${col.image}_upload`] = true
+  if (opts.image && opts.removeImage) {
+    printError('Pass only one of --image and --remove-image')
+    process.exit(1)
+  }
+  let filePath: string | undefined
   if (col.image && opts.image) {
-    const filePath = path.resolve(opts.image)
+    filePath = path.resolve(opts.image)
     if (!fs.existsSync(filePath)) {
       printError(`File not found: ${filePath}`)
       process.exit(1)
     }
-    const form = new FormData()
-    for (const [k, v] of Object.entries(record)) appendField(form, `record[${k}]`, v)
-    form.append(`record[${col.image}_upload]`, fs.createReadStream(filePath), { filename: path.basename(filePath) })
-    const client = createMultipartClient({ test: g.test })
-    const res = await withSpinner('Uploading...', () => client[method](url, form, { headers: form.getHeaders() }))
-    return res.data as Row
   }
-  const client = createClient({ test: g.test })
-  const res = await withSpinner('Saving...', () => client[method](url, { record }))
+  if (col.image && opts.removeImage) record[`remove_${col.image}_upload`] = true
+
+  let saved: Row | undefined
+  if (method === 'post' || Object.keys(record).length > 0 || !filePath) {
+    const client = createClient({ test: g.test })
+    saved = (await withSpinner('Saving...', () => client[method](url, { record }))).data as Row
+  }
+  if (!filePath) return saved as Row
+
+  const imageUrl = method === 'post' ? `${url}/${saved!.id}` : url
+  const form = new FormData()
+  form.append(`record[${col.image}_upload]`, fs.createReadStream(filePath), { filename: path.basename(filePath) })
+  const client = createMultipartClient({ test: g.test })
+  const res = await withSpinner('Uploading image...', () => client.patch(imageUrl, form, { headers: form.getHeaders() }))
   return res.data as Row
 }
 
@@ -224,13 +219,15 @@ export function registerMarketingCommands(admin: Command): void {
           const g = getGlobalOpts(c)
           printBanner(g.test, g.json)
           const client = createClient({ test: g.test })
-          const record: Row = { path: pagePath }
+          // Same shape the server stores: leading slash, no trailing slash.
+          const normalized = '/' + String(pagePath).replace(/^\/+|\/+$/g, '')
+          const record: Row = { path: normalized }
           if (opts.title !== undefined) record.title = opts.title
           if (opts.description !== undefined) record.meta_description = opts.description
           const list = await withSpinner('Looking up page override...', () =>
-            client.get(url(), { params: { per_page: 250 } })
+            client.get(url(), { params: { path: normalized } })
           )
-          const existing = (list.data as PaginatedResponse<Row>).collection.find((p) => p.path === pagePath)
+          const existing = (list.data as PaginatedResponse<Row>).collection.find((p) => p.path === normalized)
           const rec = existing
             ? await send(g, 'patch', url(String(existing.id)), record, col, {})
             : await send(g, 'post', url(), record, col, {})
