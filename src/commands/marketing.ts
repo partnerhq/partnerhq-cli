@@ -179,7 +179,7 @@ async function resolveRef(g: { test: boolean }, col: Collection, ref: string): P
   if (col.name !== 'custom-pages' || !ref.startsWith('/')) return ref
   const client = createClient({ test: g.test })
   const res = await withSpinner('Looking up page...', () => client.get(`${base}/${col.name}`, { params: { path: ref } }))
-  const found = (res.data as PaginatedResponse<Row>).collection[0]
+  const found = (res.data as PaginatedResponse<Row>).collection.find((r) => r.path === ref)
   if (!found) {
     printError(`No ${col.singular} at ${ref}`)
     process.exit(1)
@@ -346,7 +346,7 @@ export function registerMarketingCommands(admin: Command): void {
       printBanner(g.test, g.json)
       const client = createClient({ test: g.test })
       const res = await withSpinner('Fetching assets...', () => client.get(assetsUrl, { params: { page: opts.page, per_page: opts.perPage } }))
-      printList(res.data as PaginatedResponse<Row>, ['id', 'file_upload_file_name', 'url'], { json: g.json })
+      printList(res.data as PaginatedResponse<Row>, ['id', 'file_name', 'description', 'url'], { json: g.json })
     })
   assets
     .command('delete <id>')
