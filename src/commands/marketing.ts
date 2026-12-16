@@ -20,7 +20,7 @@ interface Collection {
 // The table word-wraps every cell, which stalls on a page-sized HTML string.
 const clip = (rec: Row): Row =>
   Object.fromEntries(Object.entries(rec).map(([k, v]) =>
-    [k, typeof v === 'string' && v.length > 300 ? `${v.slice(0, 200)}… (${v.length} chars; use --json for all of it)` : v]))
+    [k, typeof v === 'string' && !k.endsWith('_url') && v.length > 300 ? `${v.slice(0, 200)}… (${v.length} chars; use --json for all of it)` : v]))
 
 const refArg = (col: { name: string }) => (col.name === 'custom-pages' ? 'id|path' : 'id|slug')
 
