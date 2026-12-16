@@ -323,7 +323,8 @@ phq admin marketing form-submissions get 42
 
 # Custom pages: free-form body HTML between the site nav and footer, in the site's existing Webflow classes
 # (inline <style>/<script> allowed). The path must not already exist; /platform/* pages are auto-listed on /platform.
-# Draft -> preview -> publish. get/update/delete accept the path instead of the id.
+# Draft -> preview -> publish. get/update/delete accept the path (/platform/example) instead of the id;
+# a bare number is always read as an id. Assets: PNG, JPEG, GIF, WebP, AVIF or PDF, up to 20 MB.
 phq admin marketing assets upload ./diagram.png --description "Platform diagram"   # prints the URL for body_html
 phq admin marketing custom-pages create --set path=/platform/example --set title="Example" \
   --set meta_description="An example." --set body_html=@body.html     # draft; prints Public and Preview URLs

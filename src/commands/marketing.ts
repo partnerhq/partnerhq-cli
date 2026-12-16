@@ -174,7 +174,7 @@ function printSaved(rec: Row, verb: string, col: Collection, json: boolean): voi
   if (rec.preview_url) console.log(`Preview (draft, 7 days): ${rec.preview_url}`)
 }
 
-/** Custom pages are addressed by id, or by path (/platform/x, platform/x/, or a full URL). The server filters ?path= exactly (partnerhq#907). */
+/** Custom pages are addressed by id (a bare number is always an id), or by path (/platform/x, platform/x/, or a full URL). The server filters ?path= exactly (partnerhq#907). */
 async function resolveRef(g: { test: boolean }, col: Collection, ref: string): Promise<string> {
   if (col.name !== 'custom-pages' || /^\d+$/.test(ref)) return ref
   ref = '/' + ref.replace(/^https?:\/\/[^/]+/, '').replace(/[?#].*$/, '').replace(/^\/+|\/+$/g, '')
@@ -219,7 +219,7 @@ export function registerMarketingCommands(admin: Command): void {
 
     cmd
       .command(`get <${refArg(col)}>`)
-      .description(`Show one ${col.singular} by ${refArg(col).replace("|", " or ")}`)
+      .description(`Show one ${col.singular} by ${refArg(col).replace("|", " or ")}${col.name === "custom-pages" ? " (a bare number is an id)" : ""}`)
       .action(async (ref, _opts, c) => {
         const g = getGlobalOpts(c)
         printBanner(g.test, g.json)
