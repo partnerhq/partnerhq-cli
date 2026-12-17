@@ -302,6 +302,14 @@ customer, so content that was injected into customer data could try to get an ag
       "Bash(partnerhq recaps untag *)",
       "Bash(phq * recaps untag *)",
       "Bash(partnerhq * recaps untag *)",
+      "Bash(phq recaps settings set *)",
+      "Bash(partnerhq recaps settings set *)",
+      "Bash(phq * recaps settings set *)",
+      "Bash(partnerhq * recaps settings set *)",
+      "Bash(phq recaps photo *)",
+      "Bash(partnerhq recaps photo *)",
+      "Bash(phq * recaps photo *)",
+      "Bash(partnerhq * recaps photo *)",
       "Bash(phq sponsorships decline *)",
       "Bash(partnerhq sponsorships decline *)",
       "Bash(phq sponsorships fulfill *)",
@@ -1322,10 +1330,23 @@ phq recaps show <contractId>                      # totals and one row per line 
 phq recaps pdf <contractId> [--out ./recap.pdf]
 phq recaps tag <contractId> <lineItemId> 12 13    # tag partner photos; exits non-zero if any were skipped
 phq recaps untag <contractId> <lineItemId> 12
-phq recaps shares list <contractId>
-phq recaps shares create <contractId> [--expires-in-days 30]   # 1 to 365; anyone with the URL can view the recap
+phq recaps photo <contractId> <lineItemId> <photoId> [--position 0] [--hide|--show] [--caption|--no-caption]
+phq recaps engagement <contractId>                # who opened the recap links and what they looked at (--json for everything)
+phq recaps settings <contractId>                  # the saved presentation settings
+phq recaps settings set <contractId> [--message <text>] [--cover-photo <photoId>] [--signed-by <partnershipId>] \
+  [--stat "Fans reached=42,000"]... [--exclude 305,306] [--include 305] [--brand-color "#0a2540"] [--accent "#e4572e"] [--clear <setting>]
+phq recaps shares list <contractId>               # id, url, expiry, email gate, views, viewers, last viewed
+phq recaps shares create <contractId> [--expires-in-days 30] [--no-email-gate]   # 1 to 365; anyone with the URL can view the recap
 phq recaps shares revoke <contractId> <shareId>   # asks for confirmation
 ```
+
+`engagement` prints the headline numbers (viewers, visits, time on page, read to end, photos opened, PDF downloads, ...) and one row
+per viewer; the API serves JSON only, so there is no CSV. `settings set` changes only the settings you pass: `--stat` (up to 3, each
+`Label=Value` of 40 characters or fewer) replaces the saved stats, `--exclude`/`--include` add to or remove from the saved list of
+left-off line items, and `--clear message|cover-photo|signed-by|stats|brand-color|accent` removes a setting. A rejected value prints the
+API's validation messages and exits 1. `photo` changes how an already tagged photo shows: `--position` is its sort key (lower first),
+`--hide` leaves it off the recap, `--no-caption` keeps its caption from the sponsor. New share links ask visitors for their email first;
+`--no-email-gate` opens them straight away.
 
 Photos must belong to the contract's sponsor (`phq photos list --org <id>` finds them). A skipped photo is reported with a reason
 (`not_found`, or why it can't be tagged). The share URL is the only credential: treat it as private.

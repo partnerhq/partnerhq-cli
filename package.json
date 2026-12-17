@@ -1,6 +1,6 @@
 {
   "name": "partnerhq-cli",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Official CLI for the PartnerHQ API",
   "main": "dist/cli.js",
   "bin": {
@@ -11,7 +11,8 @@
     "build": "tsc",
     "dev": "ts-node src/cli.ts",
     "lint": "tsc --noEmit",
-    "prepublishOnly": "npm run build"
+    "prepublishOnly": "npm run build",
+    "test": "node --require ts-node/register --test test/*.test.ts"
   },
   "keywords": [
     "partnerhq",
