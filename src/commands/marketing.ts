@@ -17,6 +17,13 @@ interface Collection {
   columns: string[]
 }
 
+// The table word-wraps every cell, which stalls on a page-sized HTML string.
+const clip = (rec: Row): Row =>
+  Object.fromEntries(Object.entries(rec).map(([k, v]) =>
+    [k, typeof v === 'string' && !k.endsWith('_url') && v.length > 300 ? `${v.slice(0, 200)}… (${v.length} chars; use --json for all of it)` : v]))
+
+const refArg = (col: { name: string }) => (col.name === 'custom-pages' ? 'id|path' : 'id|slug')
+
 const COLLECTIONS: Collection[] = [
   { name: 'updates', singular: 'update', image: 'image', columns: ['id', 'slug', 'title', 'category', 'released_on', 'published'] },
   { name: 'kb-articles', singular: 'knowledge base article', image: 'image', columns: ['id', 'slug', 'title', 'category', 'position', 'published'] },
@@ -26,6 +33,7 @@ const COLLECTIONS: Collection[] = [
   { name: 'faqs', singular: 'FAQ', columns: ['id', 'page', 'question', 'position', 'published'] },
   { name: 'pages', singular: 'page override', columns: ['id', 'path', 'title', 'meta_description'] },
   { name: 'redirects', singular: 'redirect', columns: ['id', 'from_path', 'to_path'] },
+  { name: 'custom-pages', singular: 'custom page', columns: ['id', 'path', 'title', 'published'] },
 ]
 
 const base = '/api/v1/admin/marketing'
@@ -171,10 +179,24 @@ function printSaved(rec: Row, verb: string, col: Collection, json: boolean): voi
   if (rec.preview_url) console.log(`Preview (draft, 7 days): ${rec.preview_url}`)
 }
 
+/** Custom pages are addressed by id (a bare number is always an id), or by path (/platform/x, platform/x/, or a full URL). The server filters ?path= exactly (partnerhq#907). */
+async function resolveRef(g: { test: boolean }, col: Collection, ref: string): Promise<string> {
+  if (col.name !== 'custom-pages' || /^\d+$/.test(ref)) return ref
+  ref = '/' + ref.replace(/^https?:\/\/[^/]+/, '').replace(/[?#].*$/, '').replace(/^\/+|\/+$/g, '')
+  const client = createClient({ test: g.test })
+  const res = await withSpinner('Looking up page...', () => client.get(`${base}/${col.name}`, { params: { path: ref, per_page: 250 } }))
+  const found = (res.data as PaginatedResponse<Row>).collection.find((r) => r.path === ref)
+  if (!found) {
+    printError(`No ${col.singular} at ${ref}`)
+    process.exit(1)
+  }
+  return String(found.id)
+}
+
 export function registerMarketingCommands(admin: Command): void {
   const marketing = admin
     .command('marketing')
-    .description('Edit the www.partnerhq.com marketing site: updates, KB articles, use cases, team, testimonials, FAQs, page SEO, redirects')
+    .description('Edit the www.partnerhq.com marketing site: updates, KB articles, use cases, team, testimonials, FAQs, page SEO, redirects, custom pages, assets')
 
   for (const col of COLLECTIONS) {
     const cmd = marketing.command(col.name).description(`Marketing site ${col.name}`)
@@ -201,14 +223,15 @@ export function registerMarketingCommands(admin: Command): void {
     })
 
     cmd
-      .command('get <id|slug>')
-      .description(`Show one ${col.singular} by id or slug`)
-      .action(async (id, _opts, c) => {
+      .command(`get <${refArg(col)}>`)
+      .description(`Show one ${col.singular} by ${refArg(col).replace("|", " or ")}${col.name === "custom-pages" ? " (a bare number is an id)" : ""}`)
+      .action(async (ref, _opts, c) => {
         const g = getGlobalOpts(c)
         printBanner(g.test, g.json)
+        const id = await resolveRef(g, col, ref)
         const client = createClient({ test: g.test })
         const res = await withSpinner('Fetching...', () => client.get(url(id), { notFound: `No ${col.singular} with id or slug "${id}"` } as any))
-        printObject(res.data, { json: g.json })
+        printObject(g.json ? res.data : clip(res.data), { json: g.json })
       })
 
     const addFieldOpts = (c: Command) => {
@@ -239,23 +262,25 @@ export function registerMarketingCommands(admin: Command): void {
       printSaved(rec, 'Created', col, g.json)
     })
 
-    addFieldOpts(cmd.command('update <id|slug>').description(`Edit ${/^[aeiouAEIOU]/.test(col.singular) ? 'an' : 'a'} ${col.singular}`)).action(async (id, opts, c) => {
+    addFieldOpts(cmd.command(`update <${refArg(col)}>`).description(`Edit ${/^[aeiouAEIOU]/.test(col.singular) ? 'an' : 'a'} ${col.singular}`)).action(async (ref, opts, c) => {
       const g = getGlobalOpts(c)
       printBanner(g.test, g.json)
+      const id = await resolveRef(g, col, ref)
       const rec = await send(g, 'patch', url(id), buildRecord(opts), col, opts)
       printSaved(rec, 'Updated', col, g.json)
     })
 
     cmd
-      .command('delete <id|slug>')
+      .command(`delete <${refArg(col)}>`)
       .description(`Delete one ${col.singular} (requires --yes)`)
-      .action(async (id, _opts, c) => {
+      .action(async (ref, _opts, c) => {
         const g = getGlobalOpts(c)
         printBanner(g.test, g.json)
         if (!g.yes) {
-          printError(`Refusing to delete ${col.singular} ${id} without --yes. Re-run with --yes to confirm.`)
+          printError(`Refusing to delete ${col.singular} ${ref} without --yes. Re-run with --yes to confirm.`)
           process.exit(1)
         }
+        const id = await resolveRef(g, col, ref)
         const client = createClient({ test: g.test })
         await withSpinner('Deleting...', () => client.delete(url(id), { notFound: `No ${col.singular} with id or slug "${id}"` } as any))
         if (g.json) return printObject({ deleted: true }, { json: true })
@@ -289,6 +314,68 @@ export function registerMarketingCommands(admin: Command): void {
         })
     }
   }
+
+  const assets = marketing.command('assets').description('Marketing site file assets (images etc.) to reference from custom page HTML')
+  const assetsUrl = `${base}/assets`
+  assets
+    .command('upload <file>')
+    .description('Upload a file; prints the URL to use in body_html')
+    .option('--description <text>', 'Description')
+    .action(async (file, opts, c) => {
+      const g = getGlobalOpts(c)
+      printBanner(g.test, g.json)
+      const filePath = path.resolve(file)
+      try {
+        if (!fs.statSync(filePath).isFile()) throw new Error('not a file')
+        fs.accessSync(filePath, fs.constants.R_OK)
+      } catch {
+        printError(`Not a readable file: ${filePath}`)
+        process.exit(1)
+      }
+      const form = new FormData()
+      form.append('record[file_upload]', fs.createReadStream(filePath), { filename: path.basename(filePath) })
+      if (opts.description) form.append('record[description]', opts.description)
+      const client = createMultipartClient({ test: g.test })
+      const res = await withSpinner('Uploading...', () =>
+        client.post(assetsUrl, form, { headers: form.getHeaders(), validateStatus: () => true, ownErrors: true } as any)
+      )
+      if (res.status >= 400) {
+        const d = res.data as any
+        printError(`Upload failed: ${res.status} ${typeof d?.error === 'string' ? d.error : JSON.stringify(d?.errors ?? d?.error ?? d)}`)
+        process.exit(1)
+      }
+      const rec = res.data as Row
+      if (g.json) return printObject(rec, { json: true })
+      printSuccess(`Uploaded asset ${rec.id}`)
+      console.log(rec.url)
+    })
+  assets
+    .command('list')
+    .description('List assets')
+    .option('--page <n>', 'Page number', '1')
+    .option('--per-page <n>', 'Results per page (max 250)', '30')
+    .action(async (opts, c) => {
+      const g = getGlobalOpts(c)
+      printBanner(g.test, g.json)
+      const client = createClient({ test: g.test })
+      const res = await withSpinner('Fetching assets...', () => client.get(assetsUrl, { params: { page: opts.page, per_page: opts.perPage } }))
+      printList(res.data as PaginatedResponse<Row>, ['id', 'file_name', 'description', 'url'], { json: g.json })
+    })
+  assets
+    .command('delete <id>')
+    .description('Delete one asset (requires --yes)')
+    .action(async (id, _opts, c) => {
+      const g = getGlobalOpts(c)
+      printBanner(g.test, g.json)
+      if (!g.yes) {
+        printError(`Refusing to delete asset ${id} without --yes. Re-run with --yes to confirm.`)
+        process.exit(1)
+      }
+      const client = createClient({ test: g.test })
+      await withSpinner('Deleting...', () => client.delete(`${assetsUrl}/${encodeURIComponent(id)}`, { notFound: `No asset ${id}` } as any))
+      if (g.json) return printObject({ deleted: true }, { json: true })
+      printSuccess(`Deleted asset ${id}`)
+    })
 
   const subs = marketing.command('form-submissions').description('Marketing site form submissions (read-only)')
   subs

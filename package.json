@@ -1,6 +1,6 @@
 {
   "name": "partnerhq-cli",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Official CLI for the PartnerHQ API",
   "main": "dist/cli.js",
   "bin": {
